@@ -16,7 +16,7 @@ const lineKey = (productId: string, customizations: Selection[]) => `${productId
 
 const inputClass = 'w-full rounded-xl border border-[#dbe7e3] bg-white px-3 py-2.5 text-sm transition placeholder:text-[#a6b3b0] focus:border-[#176f68] focus:outline-none focus:ring-2 focus:ring-[#4b9b91]/20';
 
-export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
+export default function CashierOrder({ onCreated, fixedTable }: { onCreated: () => void; fixedTable?: string }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategory, setActiveCategory] = useState('all');
@@ -27,7 +27,7 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
   const [selected, setSelected] = useState<Record<string, number[]>>({});
   const [customQty, setCustomQty] = useState(1);
   const [orderType, setOrderType] = useState<'DINE_IN' | 'TAKEAWAY' | 'DELIVERY'>('DINE_IN');
-  const [tableNumber, setTableNumber] = useState('');
+  const [tableNumber, setTableNumber] = useState(fixedTable ?? '');
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerAddress, setCustomerAddress] = useState('');
@@ -128,7 +128,7 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderType,
-          tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+          tableNumber: orderType === 'DINE_IN' ? (fixedTable ?? tableNumber) : undefined,
           customerName: customerName || undefined,
           customerPhone: customerPhone || undefined,
           customerAddress: orderType === 'DELIVERY' ? customerAddress : undefined,
@@ -143,11 +143,13 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
         return;
       }
       setItems([]);
-      setTableNumber('');
+      setTableNumber(fixedTable ?? '');
       setCustomerName('');
       setCustomerPhone('');
       setCustomerAddress('');
-      setMessage(`تم إنشاء الطلب ${data.order?.orderNumber ?? ''}`);
+      setMessage(fixedTable
+        ? `تمت إضافة الطلب ${data.order?.orderNumber ?? ''} على حساب طاولة ${fixedTable}`
+        : `تم إنشاء الطلب ${data.order?.orderNumber ?? ''}`);
       onCreated();
     } catch {
       setError('تعذر الاتصال بالخادم أثناء إنشاء الطلب');
@@ -161,8 +163,8 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
   return (
     <section className="space-y-5">
       <div className="rounded-[1.5rem] border border-[#dbe7e3] bg-white p-5">
-        <h2 className="text-xl font-bold text-[#232122]">إنشاء طلب من الكاشير</h2>
-        <p className="mt-1 text-sm text-[#705331]">سجّل طلب العميل مباشرة من نفس مسار الطلبات.</p>
+        <h2 className="text-xl font-bold text-[#232122]">{fixedTable ? `طلب لطاولة ${fixedTable}` : 'إنشاء طلب من الكاشير'}</h2>
+        <p className="mt-1 text-sm text-[#705331]">{fixedTable ? 'اختار الأصناف وأضفها — الطلب بيتحسب على حساب الطاولة.' : 'سجّل طلب العميل مباشرة من نفس مسار الطلبات.'}</p>
       </div>
       <form onSubmit={submit} className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,.7fr)]">
         <div className="min-w-0 rounded-[1.5rem] border border-[#dbe7e3] bg-white p-4 sm:p-5">
@@ -205,7 +207,11 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
           </div>
         </div>
         <div className="min-w-0 space-y-3 rounded-[1.5rem] border border-[#dbe7e3] bg-white p-4 sm:p-5">
-          <div className="flex gap-2" role="group" aria-label="نوع الطلب">{([['DINE_IN', 'داخلي'], ['TAKEAWAY', 'تيك أواي'], ['DELIVERY', 'توصيل']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={orderType === value} onClick={() => setOrderType(value)} className={`flex-1 rounded-xl px-2 py-2 text-sm font-semibold transition active:scale-95 ${orderType === value ? 'bg-[#176f68] text-white' : 'bg-[#eef5f3] text-[#4f6762] hover:bg-[#dfeeea]'}`}>{label}</button>)}</div>
+          {fixedTable ? (
+            <p className="rounded-xl bg-[#e3f1ee] px-3 py-2 text-center text-sm font-semibold text-[#115b56]">داخلي · طاولة {fixedTable}</p>
+          ) : (
+            <div className="flex gap-2" role="group" aria-label="نوع الطلب">{([['DINE_IN', 'داخلي'], ['TAKEAWAY', 'تيك أواي'], ['DELIVERY', 'توصيل']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={orderType === value} onClick={() => setOrderType(value)} className={`flex-1 rounded-xl px-2 py-2 text-sm font-semibold transition active:scale-95 ${orderType === value ? 'bg-[#176f68] text-white' : 'bg-[#eef5f3] text-[#4f6762] hover:bg-[#dfeeea]'}`}>{label}</button>)}</div>
+          )}
 
           {items.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[#dbe7e3] bg-[#f4f9f7] px-3 py-4 text-center text-xs text-[#8b8b7b]">السلة فاضية — اختار أصناف من المنيو.</p>
@@ -229,7 +235,7 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
             );
           })}
 
-          {orderType === 'DINE_IN' ? (
+          {orderType === 'DINE_IN' && !fixedTable ? (
             <label className="block text-xs font-semibold text-[#705331]">
               رقم الطاولة
               <input required placeholder="مثال: 3" value={tableNumber} onChange={(event) => setTableNumber(event.target.value)} className={`mt-1 ${inputClass}`} />
@@ -262,15 +268,19 @@ export default function CashierOrder({ onCreated }: { onCreated: () => void }) {
               </label>
             </>
           )}
-          <label className="block text-xs font-semibold text-[#705331]">
-            طريقة الدفع
-            <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as 'cash' | 'card')} className={`mt-1 ${inputClass}`}>
-              <option value="cash">كاش</option>
-              <option value="card">بطاقة</option>
-            </select>
-          </label>
+          {fixedTable ? (
+            <p className="text-xs text-[#8b8b7b]">طريقة الدفع بتتحدد وقت إقفال الحساب.</p>
+          ) : (
+            <label className="block text-xs font-semibold text-[#705331]">
+              طريقة الدفع
+              <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as 'cash' | 'card')} className={`mt-1 ${inputClass}`}>
+                <option value="cash">كاش</option>
+                <option value="card">بطاقة</option>
+              </select>
+            </label>
+          )}
           <div className="flex items-center justify-between border-t border-[#dbe7e3] pt-3 font-bold"><span>الإجمالي التقريبي</span><span>{total.toFixed(2)} ج.م</span></div>
-          <button type="submit" disabled={submitting || loading || items.length === 0} className="w-full rounded-xl bg-[#176f68] px-4 py-3 font-semibold text-white transition hover:bg-[#115b56] active:scale-[.99] disabled:opacity-50">{submitting ? 'جارٍ إنشاء الطلب…' : 'تأكيد الطلب'}</button>
+          <button type="submit" disabled={submitting || loading || items.length === 0} className="w-full rounded-xl bg-[#176f68] px-4 py-3 font-semibold text-white transition hover:bg-[#115b56] active:scale-[.99] disabled:opacity-50">{submitting ? 'جارٍ إنشاء الطلب…' : fixedTable ? 'أضف الطلب للطاولة' : 'تأكيد الطلب'}</button>
           {message ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800 motion-enter">{message}</p> : null}
           {error ? <p role="alert" className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2.5 text-sm text-rose-700 motion-enter">{error}</p> : null}
         </div>

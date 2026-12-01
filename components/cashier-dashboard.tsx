@@ -20,6 +20,7 @@ import ReceiptPrint from './receipt-print';
 import UserManagement from './user-management';
 import ExpenseManagement from './expense-management';
 import CashierOrder from './cashier-order';
+import TablesBoard from './tables-board';
 import ShiftReceipt from './shift-receipt';
 import CustomerManagement from './customer-management';
 import DailyReportSection from './daily-report';
@@ -28,7 +29,7 @@ import OverheadPricing from '@/components/overhead-pricing';
 type OrderRow = OrderRecord;
 
 type OrderFilter = 'ALL' | OrderRow['status'];
-type DashboardSection = 'overview' | 'orders' | 'new-order' | 'menu' | 'inventory' | 'recipe-stock' | 'purchases' | 'debts' | 'payroll' | 'settings' | 'shifts' | 'users' | 'expenses' | 'customers' | 'daily' | 'overhead';
+type DashboardSection = 'overview' | 'orders' | 'tables' | 'new-order' | 'menu' | 'inventory' | 'recipe-stock' | 'purchases' | 'debts' | 'payroll' | 'settings' | 'shifts' | 'users' | 'expenses' | 'customers' | 'daily' | 'overhead';
 type NavigationItem = { section: DashboardSection; title: string; icon: string; group: string };
 
 const statusLabels: Record<OrderRow['status'], string> = {
@@ -468,6 +469,7 @@ export default function CashierDashboard() {
       { section: 'overview', title: 'نظرة عامة', icon: '◫', group: 'الرئيسية' },
       { section: 'daily', title: 'اليومية', icon: '◔', group: 'الرئيسية' },
       { section: 'orders', title: 'الطلبات', icon: '▤', group: 'الطلبات والمبيعات' },
+      { section: 'tables', title: 'الطاولات', icon: '▥', group: 'الطلبات والمبيعات' },
       { section: 'new-order', title: 'إنشاء طلب', icon: '＋', group: 'الطلبات والمبيعات' },
       { section: 'expenses', title: 'المصروفات', icon: '◈', group: 'الطلبات والمبيعات' },
       { section: 'shifts', title: 'الشيفتات والإيرادات', icon: '◷', group: 'الشيفتات' },
@@ -484,6 +486,7 @@ export default function CashierDashboard() {
     ]
     : [
       { section: 'orders', title: 'الطلبات', icon: '▤', group: 'الطلبات والمبيعات' },
+      { section: 'tables', title: 'الطاولات', icon: '▥', group: 'الطلبات والمبيعات' },
       { section: 'new-order', title: 'إنشاء طلب', icon: '＋', group: 'الطلبات والمبيعات' },
       { section: 'expenses', title: 'المصروفات', icon: '◈', group: 'الطلبات والمبيعات' },
       { section: 'shifts', title: 'شيفتاتي وإيراداتي', icon: '◷', group: 'الشيفتات' },
@@ -722,6 +725,7 @@ export default function CashierDashboard() {
             انتهى شيفتك اليوم، لذلك لا يمكنك إنشاء طلبات مرتبطة بشيفت. يمكنك بدء شيفت جديد غدًا.
           </section>
         ) : dashboardSection === 'new-order' ? <CashierOrder onCreated={() => void fetchOrders()} /> : null}
+        {dashboardSection === 'tables' ? <TablesBoard orders={orders} onRefresh={() => void fetchOrders()} shiftRequired={staff?.role === 'EMPLOYEE' && !activeShift} /> : null}
         {dashboardSection === 'expenses' && staff ? <ExpenseManagement staff={staff} activeShift={entryShift} /> : null}
         {dashboardSection === 'menu' ? <MenuManagement /> : null}
         {dashboardSection === 'inventory' ? <InventoryManagement /> : null}
