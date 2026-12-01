@@ -38,6 +38,7 @@ const orderSchema = new Schema<StoredOrder>({
   additionalAddressDetails: String,
   deliveryInstructions: String,
   paymentMethod: { type: String, enum: ['cash', 'card'] },
+  paidAt: String,
   shiftId: { type: String, index: true },
   employeeId: String,
   employeeName: String,

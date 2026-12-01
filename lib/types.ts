@@ -89,6 +89,7 @@ export type OrderRecord = {
   additionalAddressDetails?: string;
   deliveryInstructions?: string;
   paymentMethod?: 'cash' | 'card';
+  paidAt?: string;
   shiftId?: string;
   employeeId?: string;
   employeeName?: string;

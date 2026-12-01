@@ -14,7 +14,15 @@ export interface OrderRepository {
     updatedAt: string,
     attribution?: { shiftId: string; employeeId: string; employeeName: string },
   ): Promise<OrderRecord | null>;
+  closeTableBill(
+    tableNumber: string,
+    paymentMethod: 'cash' | 'card',
+    updatedAt: string,
+    attribution?: { shiftId: string; employeeId: string; employeeName: string },
+  ): Promise<OrderRecord[]>;
 }
+
+const OPEN_TABLE_STATUSES: OrderStatus[] = ['NEW', 'PREPARING', 'READY'];
 
 type MockOrderStore = {
   orders: OrderRecord[];
@@ -79,6 +87,20 @@ const mockRepository: OrderRepository = {
     order.updatedAt = updatedAt;
     if (attribution && nextStatus === 'COMPLETED' && !order.shiftId) Object.assign(order, attribution);
     return structuredClone(order);
+  },
+  async closeTableBill(tableNumber, paymentMethod, updatedAt, attribution) {
+    const closed: OrderRecord[] = [];
+    for (const order of mockStore.orders) {
+      if (order.type !== 'DINE_IN' || order.tableNumber?.trim() !== tableNumber) continue;
+      if (!OPEN_TABLE_STATUSES.includes(order.status)) continue;
+      order.status = 'COMPLETED';
+      order.paymentMethod = paymentMethod;
+      order.paidAt = updatedAt;
+      order.updatedAt = updatedAt;
+      if (attribution && !order.shiftId) Object.assign(order, attribution);
+      closed.push(structuredClone(order));
+    }
+    return closed;
   },
 };
 
@@ -215,6 +237,30 @@ const mongoRepository: OrderRepository = {
     } finally {
       await session.endSession();
     }
+  },
+  async closeTableBill(tableNumber, paymentMethod, updatedAt, attribution) {
+    const [{ connectToDatabase }, { OrderModel }] = await Promise.all([
+      import('./database'),
+      import('./order-model'),
+    ]);
+    await connectToDatabase();
+    const openOrders = await OrderModel.find({ type: 'DINE_IN', tableNumber, status: { $in: OPEN_TABLE_STATUSES } })
+      .select('-_id -__v -idempotencyKey')
+      .lean() as unknown as OrderRecord[];
+    if (openOrders.length === 0) return [];
+
+    const set: Partial<OrderRecord> = { status: 'COMPLETED', paymentMethod, paidAt: updatedAt, updatedAt };
+    if (attribution) Object.assign(set, attribution);
+    await OrderModel.updateMany(
+      { id: { $in: openOrders.map((order) => order.id) }, status: { $in: OPEN_TABLE_STATUSES } },
+      { $set: set },
+    );
+
+    return openOrders.map((order) => ({
+      ...order,
+      ...set,
+      ...(attribution && order.shiftId ? { shiftId: order.shiftId, employeeId: order.employeeId, employeeName: order.employeeName } : {}),
+    }));
   },
 };
 
